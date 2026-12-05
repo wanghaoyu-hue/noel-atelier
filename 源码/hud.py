@@ -5,12 +5,9 @@ import os
 from pathlib import Path
 
 import pygame
+from themes import THEMES
 
 
-INK = (246, 234, 227)
-FAINT = (186, 163, 183)
-PINK = (255, 191, 210)
-MUTED = (140, 126, 152)
 WINDOWS_FONTS = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
 FILES = {"serif": "georgia.ttf", "italic": "georgiai.ttf", "ui": "msyh.ttc", "bold": "msyhbd.ttc", "latin": "segoeui.ttf"}
 
@@ -65,6 +62,7 @@ class HUD:
         self.surface = None
         self.buttons = {}
         self.mouse = (-1,-1)
+        self.colors = THEMES["pearl"].interface
 
     def begin(self, size, mouse):
         if not self.surface or self.surface.get_size() != size:
@@ -74,33 +72,35 @@ class HUD:
         self.mouse = mouse
         return self.surface
 
-    def text(self, words, x, y, px=17, color=INK, style="ui", align="left"):
+    def text(self, words, x, y, px=17, color=None, style="ui", align="left"):
         if words:
-            image = label(words, int(px), color, style)
+            image = label(words, int(px), color or self.colors.ink, style)
             left = x - (image.get_width()//2 if align == "center" else image.get_width() if align == "right" else 0)
             self.surface.blit(image, (round(left), round(y)))
 
-    def pill(self, name, rect, text, key="", active=False, color=INK, compact=False):
+    def pill(self, name, rect, text, key="", active=False, compact=False):
+        colors = self.colors
         hovered = rect.collidepoint(self.mouse)
-        fill = (87, 47, 65, 232) if active else (46, 34, 54, 240) if hovered else (23, 17, 34, 232)
-        border = (255, 183, 195, 172) if active else (204, 167, 199, 105) if hovered else (170, 136, 173, 63)
+        fill = (*colors.active, 232) if active else (*colors.hover, 240) if hovered else (*colors.background, 232)
+        border = (*colors.accent, 172 if active else 105 if hovered else 63)
         pygame.draw.rect(self.surface, fill, rect, border_radius=rect.h//2)
         pygame.draw.rect(self.surface, border, rect, width=1, border_radius=rect.h//2)
         h_short = 1 if len(key) == 1 else 2
         if key and not compact:
             key_w = 19 if h_short == 1 else 24
             k = pygame.Rect(rect.right-key_w-9, rect.centery-10, key_w, 20)
-            pygame.draw.rect(self.surface, (194, 164, 194, 35), k, 1, border_radius=5)
-            self.text(key, k.centerx, k.y+2, 11, color if active else FAINT, "latin", "center")
-            self.text(text, rect.x+13, rect.centery-11, 15, color)
+            pygame.draw.rect(self.surface, (*colors.accent, 35), k, 1, border_radius=5)
+            self.text(key, k.centerx, k.y+2, 11, colors.ink if active else colors.soft, "latin", "center")
+            self.text(text, rect.x+13, rect.centery-11, 15)
         else:
-            self.text(text, rect.centerx, rect.centery-11, 14, color, "ui", "center")
+            self.text(text, rect.centerx, rect.centery-11, 14, align="center")
         self.buttons[name] = rect
 
     def target(self, pos):
         return next((action for action, rect in self.buttons.items() if rect.collidepoint(pos)), None)
 
     def headline(self, cfg, state, w, h, compact, hidden):
+        colors = self.colors
         x, y = (w*.5, h*.128) if compact else (max(43, w*.055), h*.30)
         alignment = "center" if compact else "left"
         if hidden and not compact:
@@ -118,19 +118,20 @@ class HUD:
             font_px = round(font_px*.83)
             lines = wrapped(greeting, width, font_px, base_style, 3)
         if not compact and greeting.strip():
-            self.text("圣 诞 祝 福", x+1, y-38, 12, PINK, "bold")
-            pygame.draw.line(self.surface, (243,180,198,114), (x+103,y-29), (x+153,y-29))
+            self.text("圣 诞 祝 福", x+1, y-38, 12, colors.accent, "bold")
+            pygame.draw.line(self.surface, (*colors.accent, 114), (x+103,y-29), (x+153,y-29))
         for idx, line in enumerate(lines):
-            color = INK if idx == 0 else (255, 192, 207)
+            color = colors.ink if idx == 0 else colors.accent
             style = base_style if idx == 0 else "italic"
             self.text(line, x, y, font_px, color, style, alignment)
             y += font_px*.90
         y += int(font_px*.48)
         for line in wrapped(cfg["message"], width, 15 if compact else 18, "ui", 3):
-            self.text(line, x+(0 if compact else 4), y, 15 if compact else 18, FAINT, "ui", alignment)
+            self.text(line, x+(0 if compact else 4), y, 15 if compact else 18, colors.soft, "ui", alignment)
             y += 29
 
     def draw(self, size, mouse, cfg, state, mode, camera, reading, note, hidden, caption, count, audio_active):
+        colors = self.colors = THEMES[cfg["theme"]].interface
         layer = self.begin(size, mouse)
         w,h = size
         compact = w/h < 1.20 or w < 800
@@ -141,26 +142,26 @@ class HUD:
             cap_x = w*(.58 if not compact else .5)
             cap_y = h*.790 if not compact else h*.831
             for line in wrapped(caption, int(w*(.56 if compact else .41)), 16, "ui", 1):
-                self.text(line, cap_x, cap_y, 16, INK, "ui", "center")
-            self.text(f"{state.photo+1:02d} / {count:02d}", cap_x, cap_y+26, 12, PINK, "latin", "center")
+                self.text(line, cap_x, cap_y, 16, align="center")
+            self.text(f"{state.photo+1:02d} / {count:02d}", cap_x, cap_y+26, 12, colors.accent, "latin", "center")
         if hidden:
             return layer
 
         margin = 22 if compact else 36
-        pygame.draw.line(layer, (180,136,183,57), (margin,73), (w-margin,73))
-        pygame.draw.circle(layer, (111,62,100,105), (margin+17,38), 18)
-        pygame.draw.circle(layer, (234,177,197,153), (margin+17,38), 17, width=1)
-        star(layer, margin+17, 38, 9, PINK)
-        self.text("星愿圣诞树", margin+46, 20, 17, INK, "bold")
-        self.text("N O Ë L   A T E L I E R", margin+47, 44, 10, MUTED, "latin")
+        pygame.draw.line(layer, (*colors.accent, 57), (margin,73), (w-margin,73))
+        pygame.draw.circle(layer, (*colors.active, 155), (margin+17,38), 18)
+        pygame.draw.circle(layer, (*colors.accent, 153), (margin+17,38), 17, width=1)
+        star(layer, margin+17, 38, 9, colors.accent)
+        self.text("星愿圣诞树", margin+46, 20, 17, style="bold")
+        self.text("N O Ë L   A T E L I E R", margin+47, 44, 10, colors.muted, "latin")
         status = {"off": "开启手势", "starting": "正在开启", "ready": "手势已开启", "unavailable": "重试手势"}[camera]
         self.pill("camera", pygame.Rect(w-margin-207,21,112,35), status, "C", active=camera=="ready", compact=compact)
         self.pill("settings", pygame.Rect(w-margin-86,21,86,35), "自定义", "S", compact=compact)
         if not compact:
             y_base = max(95, h-113)
-            pygame.draw.circle(layer, (242, 176, 205, 224), (margin+4, y_base+10), 3)
-            self.text(faded_text, margin+16, y_base, 13, FAINT)
-            self.text("H  隐藏界面     F  全屏", w-margin, y_base, 12, MUTED, "ui", "right")
+            pygame.draw.circle(layer, (*colors.accent, 224), (margin+4, y_base+10), 3)
+            self.text(faded_text, margin+16, y_base, 13, colors.soft)
+            self.text("H  隐藏界面     F  全屏", w-margin, y_base, 12, colors.muted, "ui", "right")
 
         commands = [("tree", "聚树","1",76), ("burst","星云","2",76), ("focus","照片","3",76),
                     ("show","停止演出" if state.is_show else "播放演出","V",110),
@@ -193,30 +194,31 @@ class HUD:
             tips = "摄像头不可用 · 可在自定义中切换设备，或使用键盘"
         if compact and w < 480:
             tips = "握拳聚树 · 张掌散开 · 捏合看照片"
-        self.text(tips, w/2, h-23, 12, MUTED, "ui", "center")
+        self.text(tips, w/2, h-23, 12, colors.muted, "ui", "center")
         if state.is_show:
             left, y, bar = w*.33, h-82 if len(rows)==1 else h-122, w*.34
-            pygame.draw.line(layer, (159,114,158,93), (left,y), (left+bar,y))
-            pygame.draw.line(layer, (247,184,198,208), (left,y), (left+bar*state.show_time/26,y), width=2)
+            pygame.draw.line(layer, (*colors.soft, 93), (left,y), (left+bar,y))
+            pygame.draw.line(layer, (*colors.accent, 208), (left,y), (left+bar*state.show_time/26,y), width=2)
         if note:
             info = wrapped(note, min(500,w-64), 14, "ui", 1)[0]
-            width = min(w-34, label(info,14,INK,"ui").get_width()+35)
+            width = min(w-34, label(info,14,colors.ink,"ui").get_width()+35)
             rect = pygame.Rect((w-width)//2, 85, width, 34)
-            pygame.draw.rect(layer, (44,28,49,243), rect, border_radius=17)
-            self.text(info, w/2, 91, 14, INK, "ui", "center")
+            pygame.draw.rect(layer, (*colors.panel, 243), rect, border_radius=17)
+            self.text(info, w/2, 91, 14, align="center")
         if camera == "ready" and not compact:
             self.mini_hand(w-margin-99, 95, reading)
         return layer
 
     def mini_hand(self, x, y, reading):
+        colors = self.colors
         rect = pygame.Rect(x,y,99,74)
-        pygame.draw.rect(self.surface, (18,12,29,178), rect, border_radius=9)
-        pygame.draw.rect(self.surface, (155,114,164,88), rect, width=1, border_radius=9)
+        pygame.draw.rect(self.surface, (*colors.background, 178), rect, border_radius=9)
+        pygame.draw.rect(self.surface, (*colors.accent, 88), rect, width=1, border_radius=9)
         if not reading.landmarks:
-            self.text("等待手势", rect.centerx, rect.y+25, 12, MUTED, "ui", "center")
+            self.text("等待手势", rect.centerx, rect.y+25, 12, colors.muted, "ui", "center")
             return
         points = [(x+10+max(0,min(1,i))*79, y+5+max(0,min(1,j))*63) for i,j in reading.landmarks]
         for chain in ((0,1,2,3,4),(0,5,6,7,8),(5,9,10,11,12),(9,13,14,15,16),(13,17,18,19,20),(0,17)):
-            pygame.draw.lines(self.surface, (240,153,201,190), False, [points[i] for i in chain], 1)
+            pygame.draw.lines(self.surface, (*colors.accent, 190), False, [points[i] for i in chain], 1)
         for px,py in points:
-            pygame.draw.circle(self.surface, (255,226,217,213), (px,py), 2)
+            pygame.draw.circle(self.surface, (*colors.ink, 213), (px,py), 2)

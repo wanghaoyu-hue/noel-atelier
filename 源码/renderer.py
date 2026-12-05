@@ -9,14 +9,10 @@ import pygame
 from PIL import Image
 
 import shaders
+from themes import THEMES
 
 
 FULL_HD = (1920, 1080)
-PALETTES = {
-    "pearl": ((.80, .25, .57), (1.28, .67, .42), (1.06, .87, 1.16)),
-    "gold": ((.57, .36, .13), (1.3, .88, .40), (1.13, 1.04, .72)),
-    "ice": ((.24, .55, 1.14), (.49, 1.04, 1.20), (.84, .93, 1.25)),
-}
 LEVELS = {"high": (1.0, 2), "balanced": (.84, 2), "low": (.66, 1)}
 COUNTS = (24800, 6400, 590, 1090, 1400, 3800)
 
@@ -202,7 +198,7 @@ class Stage:
         stage_scale = (.96 if portrait else .94) * aspect_fit
         cx = 0.02 if portrait else .245 * (1. - .14 * scatter)
         cy = -.144 if portrait else .007
-        aura, hot, frost = PALETTES[theme]
+        aura, hot, frost = THEMES[theme].lights
         root = (.5+cx*.5, .5+(cy-3.48*2.39*stage_scale/11.6)*.5)
         center = (.5+cx*.5, .5+cy*.5)
         time, flare = state.time, state.flare
@@ -270,7 +266,7 @@ class Stage:
         count = len(self.album)
         if count == 0 or state.scatter < .18:
             return
-        accent = PALETTES[theme][1]
+        accent = THEMES[theme].lights[1]
         x0, y0 = stage
         orbit = min(.62, .64/aspect)
         if aspect > 1.2:

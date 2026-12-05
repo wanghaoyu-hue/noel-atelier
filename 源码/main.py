@@ -262,7 +262,7 @@ class App:
         voice = bool(self.audio.channel and (self.audio.channel.get_busy() or self.audio.speaking))
         hover = self.hud.target(mouse)
         progress = round(state.show_time * 16) if state.is_show and not hidden else 0
-        signature = (size, self.cfg["title"], self.cfg["message"], self.cfg["muted"], hover, state.mode,
+        signature = (size, self.cfg["theme"], self.cfg["title"], self.cfg["message"], self.cfg["muted"], hover, state.mode,
                      state.focus > .46, state.focus > .62, state.gift < .50, hidden, caption,
                      state.photo, len(album), self.camera.status, reading.stamp if reading.landmarks else 0.,
                      note, voice, state.is_show, progress)

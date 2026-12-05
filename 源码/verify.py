@@ -18,6 +18,7 @@ from gestures import Camera, GestureGate, Reading, recognized, recognizer
 from renderer import FULL_HD
 from sound import speakers, speech_to_file
 from storage import ASSETS, Store
+from themes import THEMES
 
 
 def grab(app):
@@ -198,6 +199,19 @@ def verify(folder, fixtures):
             app.step(1/60)
             app.draw()
         picture(app, folder / "tree.png")
+        for theme in (*THEMES, "pearl"):
+            app.save_preferences(dict(config, theme=theme))
+            app.draw()
+            colors = THEMES[theme].interface
+            title_pixels = pygame.surfarray.array3d(app.hud.surface.subsurface((66, 195, 435, 300)))
+            assert all(np.any(np.all(title_pixels == color, axis=-1))
+                       for color in (colors.ink, colors.accent, colors.soft)), theme
+            active_button = app.hud.surface.subsurface(app.hud.buttons["tree"])
+            assert np.any(np.all(pygame.surfarray.array3d(active_button) == colors.active, axis=-1)), theme
+            assert app.hud.surface.get_at((640, 73))[:3] == colors.accent, theme
+            assert store.load()["theme"] == theme
+            picture(app, folder / f"theme-{theme}.png")
+        report["stage_theme_sync"] = list(THEMES)
         timing = []
         for _ in range(100):
             started = time.perf_counter()
@@ -253,6 +267,20 @@ def verify(folder, fixtures):
         assert app.state.mode == "focus"
         app.editor.root.withdraw()
         app.editor.root.update_idletasks()
+        editor = app.editor
+        combo, themes = editor.stage_values["theme"]
+        popup = editor.root.tk.call("ttk::combobox::PopdownWindow", str(combo))
+        for theme in ("pearl", "gold", "ice"):
+            combo.current(themes.index(theme))
+            editor.preview_theme()
+            colors = THEMES[theme].interface
+            panel = "#%02x%02x%02x" % colors.panel
+            accent = "#%02x%02x%02x" % colors.accent
+            assert editor.title.cget("background") == panel
+            assert str(editor.root.tk.call(f"{popup}.f.l", "cget", "-background")) == panel
+            assert editor.style.lookup("TNotebook.Tab", "foreground", ("selected",)) == accent
+            assert app.cfg["theme"] == "ice"
+        report["settings_theme_preview"] = list(THEMES)
         report["windows_ime"] = ime_check(app)
         assert app.editor is None and store.load()["title"] == "亲爱的家人\n圣诞快乐"
         app.window.size = (600,900)

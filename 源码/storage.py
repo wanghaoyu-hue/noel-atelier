@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from themes import THEMES
 
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -33,7 +34,6 @@ SAMPLES = [
     ("bauble.jpg", "挂上今年的祝福"),
     ("rink.jpg", "一起滑过的冬夜"),
 ]
-THEMES = {"pearl": "玫瑰香槟", "gold": "冬夜鎏金", "ice": "极光冰蓝"}
 QUALITY = {"high": "高", "balanced": "均衡", "low": "流畅"}
 PHOTO_FORMATS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".gif", ".tif", ".tiff"}
 AUDIO_FORMATS = {".mp3", ".wav", ".ogg", ".flac"}
